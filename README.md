@@ -42,10 +42,13 @@ non-hired applicant data per your retention policy.
 ## Web hiring board (no install)
 
 The board in `web/` is published to GitHub Pages by
-`.github/workflows/pages.yml`: drop in the Indeed CSV, work the
-Call now / Review / Missing info / Not eligible queues with statuses,
-notes, and next-action dates, then export a ranked CSV or a JSON
-backup. A fictional sample is built in so you can try it before
+`.github/workflows/pages.yml`: drop in one or more Indeed CSVs
+(overlaps deduped across files; later imports merge into the board
+by default), work the Call now / Review / Missing info / Not
+eligible queues with statuses, notes, and next-action dates, then
+export a ranked CSV or a JSON backup. A lost board rebuilds from
+the original exports plus the last ranked call sheet, which the
+board recognizes on import to restore statuses/notes. A fictional sample is built in so you can try it before
 trusting it with a real export. Candidate data is parsed in the
 browser only (CSP `connect-src 'none'`, no CDN/analytics); saving on
 the device is opt-in and off by default. Plain-text resumes only in

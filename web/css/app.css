@@ -151,6 +151,13 @@ p { margin: 0.35rem 0; }
 
 .import-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.8rem; }
 
+.import-mode {
+  border: 1px solid var(--border); border-radius: 10px;
+  margin: 0.8rem 0 0; padding: 0.55rem 0.8rem 0.7rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.1rem;
+}
+.import-mode legend { color: var(--muted); font-size: 0.85rem; padding: 0 0.4rem; }
+
 .btn {
   background: var(--accent); color: var(--on-accent);
   border: 1px solid var(--accent); border-radius: 8px;
@@ -170,7 +177,9 @@ p { margin: 0.35rem 0; }
 }
 .source-info summary { cursor: pointer; color: var(--blue); }
 
+.source-files { margin: 0.3rem 0 0; padding-left: 1.15rem; color: var(--muted); }
 .mapping-details { margin-top: 0.4rem; }
+.mapping-file { margin: 1rem 0 0; font-size: 0.95rem; overflow-wrap: anywhere; }
 .mapping-heading {
   font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em;
   color: var(--muted); margin: 0.9rem 0 0.45rem;

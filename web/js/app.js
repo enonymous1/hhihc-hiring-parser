@@ -10,7 +10,9 @@ import {
   carryWorkflow,
   deserializeBoard,
   matchTextResumes,
+  mergeBoards,
   processCsvText,
+  processCsvTexts,
   queueCounts,
   serializeBoard,
 } from "./core/board.js";
@@ -211,12 +213,60 @@ function setBoard(board, message) {
   setStatus(text);
 }
 
-async function importCsvFile(file) {
+function importMode() {
+  return document.querySelector('input[name="importMode"]:checked')?.value || "merge";
+}
+
+async function importCsvFiles(fileList) {
+  const files = [...fileList].filter((f) => /\.csv$/i.test(f.name) || f.type.includes("csv"));
+  if (!files.length) {
+    setStatus("No CSV files in that selection.", true);
+    return;
+  }
   try {
-    const text = await readFileText(file, MAX_CSV_BYTES, "That CSV");
-    setBoard(processCsvText(text, state.config, file.name));
+    const inputs = [];
+    for (const file of files) {
+      inputs.push({ name: file.name, text: await readFileText(file, MAX_CSV_BYTES, file.name) });
+    }
+    const { board, report } = processCsvTexts(inputs, state.config);
+    const parts = [];
+    if (report.export_files) {
+      parts.push(
+        `${report.export_files} export file(s), ${report.input_rows} rows, ` +
+          `${report.unique} unique candidates after dedupe`,
+      );
+    }
+    if (report.call_sheets) {
+      parts.push(
+        report.rebuilt_from_call_sheet
+          ? "rebuilt from call sheet only — screener answers are missing, " +
+              "so scores are indicative until the original exports are re-imported"
+          : `restored status/notes for ${report.workflow_restored} candidate(s) from the call sheet`,
+      );
+    }
+    if (report.call_sheet_unmatched.length) {
+      parts.push(`call-sheet rows with no match: ${report.call_sheet_unmatched.join(", ")}`);
+    }
+
+    if (state.board && importMode() === "merge") {
+      const merged = mergeBoards(state.board, board, state.config);
+      state.board = merged.board;
+      state.selected.clear();
+      const unmatched = applyResumesToBoard();
+      renderAll();
+      scheduleSave();
+      let text =
+        `Merged: ${parts.join("; ")}. ` +
+        `${merged.report.added} new candidate(s) added, ` +
+        `${merged.report.duplicates_merged} duplicate(s) merged, ` +
+        `${merged.report.total} on the board.`;
+      if (unmatched.length) text += ` Unmatched resumes: ${unmatched.join(", ")}.`;
+      setStatus(text);
+    } else {
+      setBoard(board, `Loaded: ${parts.join("; ")}.`);
+    }
   } catch (err) {
-    setStatus(`Could not read that CSV: ${err.message}`, true);
+    setStatus(`Could not read those CSVs: ${err.message}`, true);
   }
 }
 
@@ -241,16 +291,23 @@ for (const eventName of ["dragleave", "drop"]) {
   });
 }
 dropZone.addEventListener("drop", (event) => {
-  const file = event.dataTransfer.files[0];
-  if (file) importCsvFile(file);
+  if (event.dataTransfer.files.length) importCsvFiles(event.dataTransfer.files);
 });
 $("csvInput").addEventListener("change", (event) => {
-  const file = event.target.files[0];
-  if (file) importCsvFile(file);
+  if (event.target.files.length) importCsvFiles(event.target.files);
   event.target.value = "";
 });
 
 $("sampleBtn").addEventListener("click", () => {
+  if (
+    state.board &&
+    !state.board.source.file_name?.includes("fictional") &&
+    !window.confirm(
+      "Replace the current board with the fictional sample? Export a JSON backup first if you need it.",
+    )
+  ) {
+    return;
+  }
   try {
     setBoard(
       processCsvText(SAMPLE_CSV, state.config, SAMPLE_NAME),
@@ -353,6 +410,49 @@ const FIELD_LABELS = {
   resume_text: "Resume text",
 };
 
+function appendMapping(container, mapping, screenerHeaders) {
+  container.append(el("h3", "mapping-heading", "Recognized columns"));
+  const grid = el("div", "mapping-grid");
+  for (const [field, header] of Object.entries(mapping)) {
+    const box = el("div", "mapping-box");
+    box.append(
+      el("span", "mapping-field", FIELD_LABELS[field] || field),
+      el("span", "mapping-arrow", "\u2190"),
+      el("span", "mapping-header", header),
+    );
+    grid.append(box);
+  }
+  container.append(grid);
+
+  // The two fields the board cannot work well without.
+  const missing = [];
+  if (!mapping.name && !(mapping.first_name && mapping.last_name)) {
+    missing.push("candidate name");
+  }
+  if (!mapping.phone) missing.push("phone number");
+  if (missing.length) {
+    container.append(
+      el(
+        "p",
+        "mapping-warning",
+        `No column was recognized for: ${missing.join(", ")}. ` +
+          "Candidates may land in Missing info \u2014 check the export's headers.",
+      ),
+    );
+  }
+
+  if (screenerHeaders?.length) {
+    container.append(
+      el("h3", "mapping-heading", `Screener questions (${screenerHeaders.length})`),
+    );
+    const list = el("ol", "screener-list");
+    for (const header of screenerHeaders) {
+      list.append(el("li", null, header));
+    }
+    container.append(list);
+  }
+}
+
 function renderSourceInfo() {
   const info = $("sourceInfo");
   info.replaceChildren();
@@ -362,14 +462,35 @@ function renderSourceInfo() {
   }
   info.hidden = false;
   const { source } = state.board;
-  const line = el(
-    "p",
-    null,
-    `Source: ${source.file_name || "restored board"} — ${source.input_rows ?? "?"} rows in, ` +
-      `${source.duplicates_removed ?? 0} duplicates removed, ${state.board.candidates.length} unique.`,
+  const files = source.files?.length
+    ? source.files
+    : source.file_name
+      ? [
+          {
+            file_name: source.file_name,
+            input_rows: source.input_rows,
+            mapping: source.mapping || {},
+            screener_headers: source.screener_headers || [],
+          },
+        ]
+      : [];
+  info.append(
+    el(
+      "p",
+      null,
+      `Source: ${source.file_name || "restored board"} \u2014 ${source.input_rows ?? "?"} rows in, ` +
+        `${source.duplicates_removed ?? 0} duplicates removed, ${state.board.candidates.length} unique.`,
+    ),
   );
-  info.append(line);
-  if (source.mapping && Object.keys(source.mapping).length) {
+  if (files.length > 1) {
+    const list = el("ul", "source-files");
+    for (const file of files) {
+      list.append(el("li", null, `${file.file_name} \u2014 ${file.input_rows ?? "?"} rows`));
+    }
+    info.append(list);
+  }
+  const mappable = files.filter((f) => f.mapping && Object.keys(f.mapping).length);
+  if (mappable.length) {
     const details = el("details", "mapping-details");
     details.append(el("summary", null, "Column mapping & screener questions"));
     details.append(
@@ -380,51 +501,11 @@ function renderSourceInfo() {
           "is treated as a screener question and shown on each candidate.",
       ),
     );
-
-    const recognized = el("h3", "mapping-heading", "Recognized columns");
-    details.append(recognized);
-    const grid = el("div", "mapping-grid");
-    for (const [field, header] of Object.entries(source.mapping)) {
-      const box = el("div", "mapping-box");
-      box.append(
-        el("span", "mapping-field", FIELD_LABELS[field] || field),
-        el("span", "mapping-arrow", "←"),
-        el("span", "mapping-header", header),
-      );
-      grid.append(box);
-    }
-    details.append(grid);
-
-    // The two fields the board cannot work well without.
-    const missing = [];
-    if (!source.mapping.name && !(source.mapping.first_name && source.mapping.last_name)) {
-      missing.push("candidate name");
-    }
-    if (!source.mapping.phone) missing.push("phone number");
-    if (missing.length) {
-      details.append(
-        el(
-          "p",
-          "mapping-warning",
-          `No column was recognized for: ${missing.join(", ")}. ` +
-            "Candidates may land in Missing info — check the export's headers.",
-        ),
-      );
-    }
-
-    if (source.screener_headers?.length) {
-      details.append(
-        el(
-          "h3",
-          "mapping-heading",
-          `Screener questions (${source.screener_headers.length})`,
-        ),
-      );
-      const list = el("ol", "screener-list");
-      for (const header of source.screener_headers) {
-        list.append(el("li", null, header));
+    for (const file of mappable) {
+      if (mappable.length > 1) {
+        details.append(el("h3", "mapping-file", file.file_name));
       }
-      details.append(list);
+      appendMapping(details, file.mapping, file.screener_headers);
     }
     info.append(details);
   }
@@ -623,6 +704,9 @@ function openCandidate(candidate) {
   if (candidate.status) contact.append(el("p", "muted", `Imported status: ${candidate.status}`));
   if (candidate.matched_resume) {
     contact.append(el("p", "muted", `Matched resume: ${candidate.matched_resume}`));
+  }
+  if (candidate.sources?.length) {
+    contact.append(el("p", "muted", `Seen in: ${candidate.sources.join(", ")}`));
   }
   body.append(contact);
 

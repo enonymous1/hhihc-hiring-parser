@@ -1,9 +1,33 @@
 # Web hiring board (GitHub Pages)
 
-The board in `web/` is the browser version of the CLI: drop in an
-Indeed candidate CSV and work the same scored queues, with statuses,
-notes, next-action dates, and exports. It exists so a hiring manager
-can use the tool without installing Python.
+The board in `web/` is the browser version of the CLI: drop in one
+or more Indeed candidate CSVs and work the same scored queues, with
+statuses, notes, next-action dates, and exports. It exists so a
+hiring manager can use the tool without installing Python.
+
+## Multiple exports, merging, and rebuilding after loss
+
+- Import accepts several CSVs at once; dedupe runs across all of
+  them together (newest application wins, duplicate history kept),
+  and each candidate records the export files they appeared in
+  (`sources`, shown as "Seen in:" and exported in the ranked CSV).
+- Importing while a board is loaded **merges by default**: new
+  people are added, duplicates merged, and existing
+  status/notes/next-action dates are never overwritten. **Replace
+  board** starts a new hiring round (status/notes still carry over
+  for people who reappear). The source panel lists every file in
+  the board with its row count and column mapping, so what is
+  merged in is always visible.
+- **Rebuild after loss:** re-import the original export CSVs and
+  the pool, scores, queues, and screener answers re-derive
+  deterministically. Human work (status/notes/dates) comes back by
+  also dropping in the last ranked call-sheet CSV — the board
+  recognizes its own export by its headers and restores workflow
+  fields matched by email, then phone, then name+city; unmatched
+  rows are reported and empty cells never blank existing work. A
+  call sheet on its own rebuilds a partial pool (people + workflow,
+  no screener answers, flagged on each candidate). The JSON backup
+  remains the only lossless copy.
 
 ## Privacy model — read this before using real data
 
@@ -71,12 +95,15 @@ JSON backup / IndexedDB / future server import:
   "exported_at": "ISO timestamp",
   "source": { "file_name": "...", "input_rows": 30,
               "duplicates_removed": 2, "mapping": {},
-              "screener_headers": [], "imported_at": "..." },
+              "screener_headers": [], "imported_at": "...",
+              "files": [{ "file_name": "...", "input_rows": 30,
+                          "mapping": {}, "screener_headers": [] }] },
   "config": { "...same shape as config.example.json..." },
   "candidates": [ { "id": "cand-…", "name": "…", "queue": "Call now",
                     "score": 92, "reasons": ["+20 …"],
                     "screener": {}, "workflow_status": "New",
-                    "notes": "", "next_action_date": "" } ],
+                    "notes": "", "next_action_date": "",
+                    "sources": ["job.csv", "event.csv"] } ],
   "unmatched_resumes": []
 }
 ```

@@ -44,11 +44,27 @@
   <section class="panel import-panel" aria-labelledby="importHeading">
     <h2 id="importHeading">1. Load candidates</h2>
     <div id="dropZone" class="drop-zone" tabindex="0" role="button"
-         aria-label="Drop an Indeed candidate CSV here, or activate to choose a file">
-      <p><strong>Drop the Indeed candidate CSV here</strong></p>
-      <p class="muted">or click to choose a file. It is parsed in this browser &mdash; nothing is uploaded.</p>
+         aria-label="Drop Indeed candidate CSVs here, or activate to choose files">
+      <p><strong>Drop Indeed candidate CSVs here</strong></p>
+      <p class="muted">
+        One export or several at once &mdash; overlapping candidates are deduped.
+        You can also drop in a ranked call sheet exported from this board to
+        restore statuses and notes. Files are parsed in this browser; nothing is uploaded.
+      </p>
     </div>
-    <input id="csvInput" type="file" accept=".csv,text/csv" hidden>
+    <input id="csvInput" type="file" accept=".csv,text/csv" multiple hidden>
+    <fieldset class="import-mode">
+      <legend>When importing</legend>
+      <label class="check">
+        <input type="radio" name="importMode" value="merge" checked>
+        Merge into current board
+      </label>
+      <label class="check">
+        <input type="radio" name="importMode" value="replace">
+        Replace board
+      </label>
+      <span class="muted small">Merge keeps everyone already here and their statuses/notes; use Replace for a new hiring round.</span>
+    </fieldset>
     <div class="import-actions">
       <button id="sampleBtn" class="btn" type="button">Load fictional sample</button>
       <label class="btn btn-quiet" for="resumeInput">Add .txt resumes&hellip;</label>
@@ -133,7 +149,10 @@
       Off by default: closing the tab discards the board. Turn it on only on a
       computer you control &mdash; anyone who can open this browser profile could
       then see the saved candidates. Export a JSON backup to move the board to
-      another computer.
+      another computer &mdash; it is the only lossless copy. If it is ever lost,
+      the board can be rebuilt by re-importing the original export CSVs plus
+      the last ranked call sheet (statuses/notes restore from the call sheet;
+      screener answers come back from the exports).
     </p>
     <div class="import-actions">
       <button id="exportCsvBtn" class="btn" type="button" disabled>Export ranked CSV (all)</button>

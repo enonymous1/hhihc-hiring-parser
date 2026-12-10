@@ -90,6 +90,8 @@ export function emptyCandidate() {
     workflow_status: "New",
     notes: "",
     next_action_date: "",
+    // Export file names this person appeared in (multi-import provenance).
+    sources: [],
   };
 }
 
@@ -226,6 +228,21 @@ export function dedupe(candidates) {
       }
       for (const [question, answer] of Object.entries(candidate.screener)) {
         if (!(question in match.screener)) match.screener[question] = answer;
+      }
+      for (const source of candidate.sources || []) {
+        if (!match.sources.includes(source)) match.sources.push(source);
+      }
+      // A merged duplicate may carry the workflow if the survivor is a
+      // fresh import and the older copy was already being worked.
+      if (
+        match.workflow_status === "New" &&
+        !match.notes &&
+        !match.next_action_date &&
+        (candidate.workflow_status !== "New" || candidate.notes || candidate.next_action_date)
+      ) {
+        match.workflow_status = candidate.workflow_status;
+        match.notes = candidate.notes;
+        match.next_action_date = candidate.next_action_date;
       }
     }
   }

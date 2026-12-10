@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0 — 2026-12-10
+
+Web board: multi-export import, merge, and rebuild-after-loss.
+
+- Import accepts multiple CSVs at once (picker or drag-drop);
+  dedupe runs across all files together, each candidate records
+  which export files they appeared in ("Seen in:" in the detail
+  view, `Sources` column in the ranked export), and the source
+  panel lists per-file row counts and per-file column mapping.
+- Import mode: **Merge into current board** (default; adds new
+  people, merges duplicates, never overwrites status/notes) or
+  **Replace board** for a new hiring round. Loading the fictional
+  sample over a real board now asks first.
+- A ranked call-sheet CSV exported from the board is recognized on
+  import and restores workflow status/notes/next-action dates onto
+  the pool (matched by email, then phone, then name+city; unmatched
+  rows are reported, empty cells never blank existing work). So a
+  lost board rebuilds from the original export CSVs + the last call
+  sheet dropped in together; a call sheet alone rebuilds a partial
+  pool flagged as missing screener answers. JSON backup remains the
+  only lossless copy, and the export section now says so.
+
 ## 0.2.1 — 2026-12-10
 
 - Web board: column-mapping section redesigned for readability —

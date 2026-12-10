@@ -7,11 +7,15 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  applyCallSheet,
   carryWorkflow,
   candidatesToCsv,
   deserializeBoard,
+  isCallSheet,
   matchTextResumes,
+  mergeBoards,
   processCsvText,
+  processCsvTexts,
   queueCounts,
   serializeBoard,
 } from "../web/js/core/board.js";
@@ -150,4 +154,110 @@ test("ranked CSV export has one row per candidate plus header", () => {
   const lines = candidatesToCsv(board.candidates).trim().split("\r\n");
   assert.equal(lines.length, 29);
   assert.match(lines[0], /^Rank,Name,Queue,Score/);
+});
+
+function splitSample() {
+  const lines = SAMPLE_CSV.split("\r\n");
+  const head = lines[0];
+  return {
+    first: [head, ...lines.slice(1, 16)].join("\r\n"),
+    second: [head, ...lines.slice(10)].join("\r\n"),
+  };
+}
+
+test("multi-file import dedupes across files and tracks sources", () => {
+  const { first, second } = splitSample();
+  const { board, report } = processCsvTexts(
+    [
+      { name: "job.csv", text: first },
+      { name: "event.csv", text: second },
+    ],
+    DEFAULT_CONFIG,
+  );
+  assert.equal(report.export_files, 2);
+  assert.equal(board.candidates.length, 28);
+  assert.deepEqual(queueCounts(board.candidates), {
+    "Call now": 8,
+    Review: 10,
+    "Missing info": 5,
+    "Not eligible": 5,
+  });
+  const alicia = board.candidates.find((c) => c.name === "Alicia Grant");
+  assert.deepEqual(alicia.sources.sort(), ["event.csv", "job.csv"]);
+  assert.equal(board.source.files.length, 2);
+  assert.equal(board.source.input_rows, report.input_rows);
+});
+
+test("mergeBoards adds new people, dedupes overlap, keeps workflow", () => {
+  const { first, second } = splitSample();
+  const current = processCsvTexts([{ name: "job.csv", text: first }], DEFAULT_CONFIG).board;
+  const worked = current.candidates[0];
+  worked.workflow_status = "Interview booked";
+  worked.notes = "Tuesday 10am";
+  const incoming = processCsvTexts([{ name: "event.csv", text: second }], DEFAULT_CONFIG).board;
+  const { board, report } = mergeBoards(current, incoming, DEFAULT_CONFIG);
+  assert.equal(board.candidates.length, 28);
+  assert.ok(report.added > 0);
+  assert.ok(report.duplicates_merged > 0);
+  const survivor = board.candidates.find((c) => c.id === worked.id);
+  assert.equal(survivor.workflow_status, "Interview booked");
+  assert.equal(survivor.notes, "Tuesday 10am");
+  assert.deepEqual(board.source.files.map((f) => f.file_name), ["job.csv", "event.csv"]);
+});
+
+test("call sheet is recognized and restores workflow onto a rebuilt pool", () => {
+  const board = processCsvText(SAMPLE_CSV, DEFAULT_CONFIG, "sample");
+  board.candidates[0].workflow_status = "Hired";
+  board.candidates[0].notes = "Starts Monday";
+  board.candidates[0].next_action_date = "2026-12-15";
+  const sheet = candidatesToCsv(board.candidates);
+  assert.equal(isCallSheet(sheet), true);
+  assert.equal(isCallSheet(SAMPLE_CSV), false);
+
+  const { first, second } = splitSample();
+  const rebuilt = processCsvTexts(
+    [
+      { name: "job.csv", text: first },
+      { name: "event.csv", text: second },
+      { name: "hiring-call-sheet.csv", text: sheet },
+    ],
+    DEFAULT_CONFIG,
+  );
+  assert.equal(rebuilt.report.call_sheets, 1);
+  assert.equal(rebuilt.report.workflow_restored, 28);
+  const alicia = rebuilt.board.candidates.find((c) => c.name === "Alicia Grant");
+  assert.equal(alicia.workflow_status, "Hired");
+  assert.equal(alicia.notes, "Starts Monday");
+  assert.equal(alicia.next_action_date, "2026-12-15");
+  assert.equal(alicia.queue, "Call now");
+});
+
+test("call-sheet-only rebuild keeps people and workflow, flags missing screeners", () => {
+  const board = processCsvText(SAMPLE_CSV, DEFAULT_CONFIG, "sample");
+  board.candidates[0].workflow_status = "Called";
+  const sheet = candidatesToCsv(board.candidates);
+  const { board: rebuilt, report } = processCsvTexts(
+    [{ name: "call-sheet.csv", text: sheet }],
+    DEFAULT_CONFIG,
+  );
+  assert.equal(report.rebuilt_from_call_sheet, true);
+  assert.equal(rebuilt.candidates.length, 28);
+  const alicia = rebuilt.candidates.find((c) => c.name === "Alicia Grant");
+  assert.equal(alicia.workflow_status, "Called");
+  assert.equal(alicia.phone, "+15405550101");
+  assert.ok(alicia.flags.some((f) => f.includes("Rebuilt from call sheet")));
+});
+
+test("applyCallSheet reports unmatched rows and never blanks workflow", () => {
+  const board = processCsvText(SAMPLE_CSV, DEFAULT_CONFIG, "sample");
+  board.candidates[0].notes = "keep me";
+  const sheet =
+    "Rank,Name,Queue,Score,Workflow status,Phone,Email,City,State,Job title,Application date,Imported status,Next action,Next action date,Notes,Score reasons,Duplicates,Matched resume,Sources\n" +
+    "1,Alicia Grant,Call now,100,Called,,alicia.grant@example.org,Roanoke,VA,,,,,,,,\n" +
+    "2,Ghost Person,Review,50,Called,,ghost@example.org,Roanoke,VA,,,,,,,,\n";
+  const result = applyCallSheet(board.candidates, sheet);
+  assert.equal(result.matched, 1);
+  assert.deepEqual(result.unmatched, ["Ghost Person"]);
+  assert.equal(board.candidates[0].workflow_status, "Called");
+  assert.equal(board.candidates[0].notes, "keep me");
 });
