@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1 — 2026-12-10
+
+- Web board: column-mapping section redesigned for readability —
+  recognized columns as labeled pills (friendly field name ← CSV
+  header) under a "Recognized columns" heading, screener questions
+  as a numbered card list with a count, a one-line explanation of
+  how mapping works, and a visible warning when no name or phone
+  column was recognized.
+
 ## 0.2.0 — 2026-12-10
 
 Client-side web hiring board for GitHub Pages (`web/`), sharing the

@@ -336,6 +336,23 @@ function visibleCandidates() {
   return rows;
 }
 
+// Friendly labels for the canonical fields in the column mapping.
+const FIELD_LABELS = {
+  name: "Name",
+  first_name: "First name",
+  last_name: "Last name",
+  email: "Email",
+  phone: "Phone",
+  job_title: "Job title",
+  location: "Location",
+  city: "City",
+  state: "State",
+  application_date: "Applied",
+  status: "Imported status",
+  resume_file: "Resume file",
+  resume_text: "Resume text",
+};
+
 function renderSourceInfo() {
   const info = $("sourceInfo");
   info.replaceChildren();
@@ -353,16 +370,61 @@ function renderSourceInfo() {
   );
   info.append(line);
   if (source.mapping && Object.keys(source.mapping).length) {
-    const details = el("details");
+    const details = el("details", "mapping-details");
     details.append(el("summary", null, "Column mapping & screener questions"));
-    const mappingText = Object.entries(source.mapping)
-      .map(([field, header]) => `${field} ← ${header}`)
-      .join(" · ");
-    details.append(el("p", "muted", mappingText));
+    details.append(
+      el(
+        "p",
+        "muted small",
+        "These CSV columns were recognized automatically. Every other column " +
+          "is treated as a screener question and shown on each candidate.",
+      ),
+    );
+
+    const recognized = el("h3", "mapping-heading", "Recognized columns");
+    details.append(recognized);
+    const grid = el("div", "mapping-grid");
+    for (const [field, header] of Object.entries(source.mapping)) {
+      const box = el("div", "mapping-box");
+      box.append(
+        el("span", "mapping-field", FIELD_LABELS[field] || field),
+        el("span", "mapping-arrow", "←"),
+        el("span", "mapping-header", header),
+      );
+      grid.append(box);
+    }
+    details.append(grid);
+
+    // The two fields the board cannot work well without.
+    const missing = [];
+    if (!source.mapping.name && !(source.mapping.first_name && source.mapping.last_name)) {
+      missing.push("candidate name");
+    }
+    if (!source.mapping.phone) missing.push("phone number");
+    if (missing.length) {
+      details.append(
+        el(
+          "p",
+          "mapping-warning",
+          `No column was recognized for: ${missing.join(", ")}. ` +
+            "Candidates may land in Missing info — check the export's headers.",
+        ),
+      );
+    }
+
     if (source.screener_headers?.length) {
       details.append(
-        el("p", "muted", `Screener columns: ${source.screener_headers.join(" · ")}`),
+        el(
+          "h3",
+          "mapping-heading",
+          `Screener questions (${source.screener_headers.length})`,
+        ),
       );
+      const list = el("ol", "screener-list");
+      for (const header of source.screener_headers) {
+        list.append(el("li", null, header));
+      }
+      details.append(list);
     }
     info.append(details);
   }
