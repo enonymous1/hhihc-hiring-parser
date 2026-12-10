@@ -1,0 +1,66 @@
+name: Pages
+
+# Publishes the client-side hiring board (web/) to GitHub Pages.
+# Only static code + the fictional sample are published; candidate
+# data is parsed in the visitor's browser and never uploaded
+# (CSP connect-src 'none', enforced by scripts/build_site.py).
+#
+# Build and deploy are separate jobs on purpose: uploading the Pages
+# artifact and deploying it in the same job hits GitHub's
+# "0 artifacts found" visibility transient, and re-running a combined
+# job can stack duplicate github-pages artifacts on one run.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "sample/candidates.csv"
+      - "scripts/build_site.py"
+      - "scripts/make_sample_js.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: JS core tests (sample parity with the Python pipeline)
+        run: node --test "tests_js/*.test.mjs"
+      - name: Build check (fails on any external resource)
+        run: python3 scripts/build_site.py --out _site
+
+  build:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Assemble site
+        run: python3 scripts/build_site.py --out _site
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

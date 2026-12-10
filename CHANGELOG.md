@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.2.0 — 2026-12-10
+
+Client-side web hiring board for GitHub Pages (`web/`), sharing the
+CLI's scoring so a hiring manager needs no Python install.
+
+- Drag-and-drop Indeed CSV import (or the built-in fictional sample),
+  deduped/scored queues (Call now / Review / Missing info / Not
+  eligible), search/status filter/sort, candidate detail with
+  screener answers and per-point score reasons.
+- Workflow actions: status (New → Hired / Rejected (confirmed) / …),
+  notes, next-action dates, bulk status for selected candidates,
+  tel/mailto links. No messages or rejections are sent.
+- Plain-text (.txt/.md) resume matching in the browser (PDF/DOCX
+  remains CLI-only); unmatched resumes listed, never guessed.
+- Exports: ranked CSV (all or current view, spreadsheet
+  formula-injection guarded) and a versioned JSON board backup that
+  can be restored on another computer; re-importing a newer export
+  carries status/notes over by stable candidate id.
+- Privacy by construction: no CDN/fonts/analytics, CSP
+  `connect-src 'none'`, candidate text via `textContent` only, and
+  `scripts/build_site.py` fails on any external resource. Saving on
+  the device (IndexedDB) is opt-in, off by default, with a
+  clear-all-data control. The Pages site itself is public code +
+  fictional sample, `noindex`.
+- Framework-free core modules (`web/js/core/`) with candidate fields
+  matching the Python dataclass, ready to embed in a future
+  workspace-monitor / hhihc-staff HR section; see
+  `docs/web-board.md` for the fold-in paths and state schema v1.
+- Light/Dark/Auto theme, HHIHC teal. Pages workflow split
+  validate → build → deploy; Node core tests + sample/config parity
+  tests in CI (sample queues 8/10/5/5 in both implementations).
+
 ## 0.1.0 — 2026-12-10
 
 Initial local-only hiring parser prototype for the Roanoke hiring push.

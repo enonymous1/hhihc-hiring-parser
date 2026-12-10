@@ -1,0 +1,1 @@
+{"description":"Client-side hiring board. No dependencies; package.json only marks ES modules for Node tests.","name":"hhihc-hiring-board-web","private":true,"type":"module"}

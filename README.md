@@ -3,14 +3,17 @@
 Local-only parser for High Hopes In-Home Care hiring: turn an Indeed
 candidate CSV export (plus downloaded resumes) into a ranked, deduped
 call sheet so a small team can work ~20 Roanoke hires without reading
-every application cold.
+every application cold. Two front ends, same scoring: a Python CLI
+(Excel call sheet) and a client-side web hiring board for GitHub Pages
+(`web/`, see [docs/web-board.md](docs/web-board.md)).
 
-**Privacy first:** everything runs on your own PC. No network calls, no
-telemetry, no server, no scraping Indeed, no automated logins. Applicant
-files never leave the machine. Real applicant data must **never** be
-committed to this repo — `.gitignore` excludes `input/`, `output/`,
-`resumes/`, and stray CSV/XLSX/PDF/DOCX files; only the fictional sample
-under `sample/` is tracked. Keep output workbooks private and delete
+**Privacy first:** everything runs on your own PC / in your own
+browser. No network calls with candidate data, no telemetry, no
+server, no scraping Indeed, no automated logins. Applicant files never
+leave the machine. Real applicant data must **never** be committed to
+this repo — `.gitignore` excludes `input/`, `output/`, `resumes/`,
+board backups, and stray CSV/XLSX/PDF/DOCX files; only the fictional
+sample under `sample/` is tracked. Keep outputs private and delete
 non-hired applicant data per your retention policy.
 
 ## What it does
@@ -36,7 +39,35 @@ non-hired applicant data per your retention policy.
 7. Writes an Excel workbook (Summary, per-queue sheets, All candidates,
    Onboarding checklist, Unmatched resumes) and a ranked CSV.
 
-## Install and run (Windows PowerShell, one line each)
+## Web hiring board (no install)
+
+The board in `web/` is published to GitHub Pages by
+`.github/workflows/pages.yml`: drop in the Indeed CSV, work the
+Call now / Review / Missing info / Not eligible queues with statuses,
+notes, and next-action dates, then export a ranked CSV or a JSON
+backup. A fictional sample is built in so you can try it before
+trusting it with a real export. Candidate data is parsed in the
+browser only (CSP `connect-src 'none'`, no CDN/analytics); saving on
+the device is opt-in and off by default. Plain-text resumes only in
+the browser — PDF/DOCX stays with the CLI below. Architecture,
+privacy model, and how this folds into a future staff portal:
+[docs/web-board.md](docs/web-board.md).
+
+Run it locally (one line each):
+
+```powershell
+python scripts/build_site.py --out _site
+```
+
+```powershell
+python -m http.server 8000 --directory _site
+```
+
+Then open `http://localhost:8000` (if that port is taken, use the next
+free one in both places). One-time after the first push:
+repo Settings → Pages → Source: **GitHub Actions**.
+
+## Install and run the CLI (Windows PowerShell, one line each)
 
 ```powershell
 py -m venv .venv
@@ -124,4 +155,17 @@ ruff check hhihc_hiring_parser tests scripts
 python -m pytest -q
 ```
 
-MIT licensed. See `CHANGELOG.md` and `docs/workflows.md`.
+Web board core tests (Node 20+, no dependencies to install):
+
+```powershell
+node --test "tests_js/*.test.mjs"
+```
+
+After regenerating the fictional sample, refresh the board's embedded
+copy with `python scripts/make_sample_js.py` (a test fails if it is
+stale). Scoring/config changes must land in both the Python package
+and `web/js/core/` — the sample queues (8/10/5/5) are the parity
+fixture both suites assert.
+
+MIT licensed. See `CHANGELOG.md`, `docs/workflows.md`, and
+`docs/web-board.md`.

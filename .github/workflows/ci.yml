@@ -29,3 +29,7 @@ jobs:
         run: python -m pytest -q
       - name: Sample smoke run
         run: python -m hhihc_hiring_parser parse --sample --out /tmp/sample-out
+      - name: Web board core tests (Node is preinstalled on the runner)
+        run: node --test "tests_js/*.test.mjs"
+      - name: Web board build check
+        run: python scripts/build_site.py --out /tmp/site-out

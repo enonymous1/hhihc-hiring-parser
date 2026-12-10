@@ -12,6 +12,11 @@
 !sample/resumes/*.docx
 !sample/resumes/*.txt
 
+# Web board exports/backups contain candidate contact details.
+hiring-board-backup*.json
+hiring-call-sheet*.csv
+_site/
+
 __pycache__/
 *.py[cod]
 .pytest_cache/

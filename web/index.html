@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Client-side hiring board: turn an Indeed candidate CSV export into ranked call queues. Files never leave this browser.">
+<!-- Privacy by construction: no external resources, and connect-src
+     'none' means this page cannot send candidate data anywhere.
+     Verify in DevTools > Network: importing a CSV makes no requests. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Hiring Board — candidate queues, client-side only</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5a4a'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EH%3C/text%3E%3C/svg%3E">
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">H</span>
+    <div>
+      <h1>Hiring Board</h1>
+      <p class="brand-sub">Indeed export &rarr; ranked call queues</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <span class="privacy-pill" title="Candidate files are parsed in this browser only. This page makes no network requests with your data.">
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Z"/></svg>
+      Client-side only
+    </span>
+    <div class="theme-menu-wrap">
+      <button id="themeBtn" class="icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Theme">
+        <svg id="themeIcon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"></svg>
+      </button>
+      <div id="themeMenu" class="theme-menu" role="menu" hidden></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <p id="statusLine" class="status-line" role="status" aria-live="polite"></p>
+
+  <section class="panel import-panel" aria-labelledby="importHeading">
+    <h2 id="importHeading">1. Load candidates</h2>
+    <div id="dropZone" class="drop-zone" tabindex="0" role="button"
+         aria-label="Drop an Indeed candidate CSV here, or activate to choose a file">
+      <p><strong>Drop the Indeed candidate CSV here</strong></p>
+      <p class="muted">or click to choose a file. It is parsed in this browser &mdash; nothing is uploaded.</p>
+    </div>
+    <input id="csvInput" type="file" accept=".csv,text/csv" hidden>
+    <div class="import-actions">
+      <button id="sampleBtn" class="btn" type="button">Load fictional sample</button>
+      <label class="btn btn-quiet" for="resumeInput">Add .txt resumes&hellip;</label>
+      <input id="resumeInput" type="file" accept=".txt,.md,text/plain" multiple hidden>
+      <label class="btn btn-quiet" for="backupInput">Restore JSON backup&hellip;</label>
+      <input id="backupInput" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p class="muted small">
+      Plain-text resumes only in the web board; PDF/DOCX resumes are handled by the
+      local CLI. Scores sort the call list &mdash; they are not hiring decisions, and
+      nothing here sends messages or rejections.
+    </p>
+    <div id="sourceInfo" class="source-info" hidden></div>
+  </section>
+
+  <section id="boardSection" class="panel" aria-labelledby="boardHeading" hidden>
+    <div class="board-head">
+      <h2 id="boardHeading">2. Work the queues</h2>
+      <p id="boardSummary" class="muted"></p>
+    </div>
+
+    <div id="queueTabs" class="queue-tabs" role="tablist" aria-label="Candidate queues"></div>
+
+    <div class="controls">
+      <label class="control grow">
+        <span>Search</span>
+        <input id="searchInput" type="search" placeholder="Name, city, phone, email, keyword&hellip;">
+      </label>
+      <label class="control">
+        <span>Status</span>
+        <select id="statusFilter"></select>
+      </label>
+      <label class="control">
+        <span>Sort</span>
+        <select id="sortSelect">
+          <option value="score">Score (high first)</option>
+          <option value="name">Name (A&ndash;Z)</option>
+          <option value="date">Application date (new first)</option>
+          <option value="next">Next action date</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="bulk-bar">
+      <label class="check">
+        <input id="selectAll" type="checkbox"> Select shown
+      </label>
+      <span id="selectedCount" class="muted small"></span>
+      <label class="control inline">
+        <span>Set status</span>
+        <select id="bulkStatus"></select>
+      </label>
+      <button id="bulkApply" class="btn btn-quiet" type="button">Apply to selected</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="candidates">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr-only">Select</span></th>
+            <th scope="col">Score</th>
+            <th scope="col">Candidate</th>
+            <th scope="col">Contact</th>
+            <th scope="col">Queue</th>
+            <th scope="col">Status</th>
+            <th scope="col">Next action</th>
+          </tr>
+        </thead>
+        <tbody id="candidateRows"></tbody>
+      </table>
+      <p id="emptyState" class="muted empty" hidden>No candidates match this view.</p>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="saveHeading">
+    <h2 id="saveHeading">3. Save &amp; export</h2>
+    <label class="check">
+      <input id="persistToggle" type="checkbox">
+      Remember this board on this device (browser storage, this browser only)
+    </label>
+    <p class="muted small">
+      Off by default: closing the tab discards the board. Turn it on only on a
+      computer you control &mdash; anyone who can open this browser profile could
+      then see the saved candidates. Export a JSON backup to move the board to
+      another computer.
+    </p>
+    <div class="import-actions">
+      <button id="exportCsvBtn" class="btn" type="button" disabled>Export ranked CSV (all)</button>
+      <button id="exportQueueBtn" class="btn btn-quiet" type="button" disabled>Export this queue</button>
+      <button id="exportJsonBtn" class="btn btn-quiet" type="button" disabled>Export JSON backup</button>
+      <button id="clearBtn" class="btn btn-danger" type="button">Clear all data</button>
+    </div>
+  </section>
+
+  <details class="panel settings">
+    <summary>Scoring settings</summary>
+    <p class="muted small">
+      Changing these re-scores everyone immediately. Keep required rules
+      objective and job-related; a human confirms every rejection.
+    </p>
+    <fieldset>
+      <legend>Shifts needed</legend>
+      <div id="shiftChecks" class="check-row"></div>
+    </fieldset>
+    <div class="controls">
+      <label class="control">
+        <span>&ldquo;Call now&rdquo; score threshold</span>
+        <input id="thresholdInput" type="number" min="0" max="100" step="1">
+      </label>
+      <label class="control">
+        <span>Target hires</span>
+        <input id="targetInput" type="number" min="0" max="500" step="1">
+      </label>
+    </div>
+  </details>
+
+  <footer class="muted small">
+    <p>
+      Built for High Hopes In-Home Care hiring from the hhihc-hiring-parser
+      project. The board itself is a public web page; your candidate data is
+      not &mdash; it never leaves this browser unless you export it.
+    </p>
+  </footer>
+</main>
+
+<dialog id="candidateDialog" class="candidate-dialog" aria-labelledby="dialogName">
+  <div class="dialog-head">
+    <div>
+      <h2 id="dialogName"></h2>
+      <p id="dialogMeta" class="muted"></p>
+    </div>
+    <button id="dialogClose" class="icon-btn" type="button" aria-label="Close candidate details">&times;</button>
+  </div>
+  <div id="dialogBody"></div>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
