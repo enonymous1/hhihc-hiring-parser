@@ -1,0 +1,24 @@
+# Real applicant data must NEVER be committed.
+/input/
+/output/
+/resumes/
+*.csv
+*.xlsx
+*.pdf
+*.docx
+# ...except the fictional sample.
+!sample/candidates.csv
+!sample/resumes/*.pdf
+!sample/resumes/*.docx
+!sample/resumes/*.txt
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+build/
+dist/
+*.egg-info/

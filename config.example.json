@@ -1,0 +1,44 @@
+{
+    "localities": [
+        "roanoke",
+        "salem",
+        "vinton",
+        "cave spring",
+        "hollins",
+        "botetourt",
+        "daleville",
+        "troutville",
+        "buchanan",
+        "fincastle",
+        "christiansburg",
+        "blacksburg",
+        "bedford",
+        "rocky mount"
+    ],
+    "needed_shifts": [
+        "days",
+        "evenings",
+        "weekends"
+    ],
+    "required_rules": {
+        "require_adult": true,
+        "require_authorized": true,
+        "require_background_willing": true,
+        "require_in_area": true,
+        "require_shift_match": true,
+        "require_transportation": false
+    },
+    "target_hires": 20,
+    "thresholds": {
+        "call_now": 70,
+        "review": 40
+    },
+    "weights": {
+        "cpr": 10,
+        "experience": 25,
+        "location": 20,
+        "shifts": 25,
+        "start_hours": 10,
+        "transportation": 10
+    }
+}
