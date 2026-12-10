@@ -41,6 +41,7 @@ const state = {
   search: "",
   statusFilter: "All",
   sort: "score",
+  sortDir: -1, // -1 descending, 1 ascending (per-column defaults below)
   selected: new Set(),
   persist: false,
   pendingResumes: [],
@@ -362,6 +363,56 @@ $("backupInput").addEventListener("change", async (event) => {
 
 /* ---------------- Rendering ---------------- */
 
+// Sensible first-click direction per sort key: best score and newest
+// applications first, everything else in its natural order (queue
+// priority, workflow order, soonest next action).
+const SORT_DEFAULT_DIR = { score: -1, name: 1, queue: 1, status: 1, date: -1, next: 1 };
+
+function compareCandidates(a, b) {
+  const byName = a.name.localeCompare(b.name);
+  const tie = b.score - a.score || byName;
+  let primary = 0;
+  if (state.sort === "name") primary = byName;
+  else if (state.sort === "queue") primary = QUEUES.indexOf(a.queue) - QUEUES.indexOf(b.queue);
+  else if (state.sort === "status") {
+    primary =
+      WORKFLOW_STATUSES.indexOf(a.workflow_status) -
+      WORKFLOW_STATUSES.indexOf(b.workflow_status);
+  } else if (state.sort === "date" || state.sort === "next") {
+    const field = state.sort === "date" ? "application_date" : "next_action_date";
+    // Missing dates always sort last, whichever direction is active.
+    if (!a[field] && !b[field]) return tie;
+    if (!a[field]) return 1;
+    if (!b[field]) return -1;
+    primary = a[field].localeCompare(b[field]);
+  } else {
+    primary = a.score - b.score;
+  }
+  return primary * state.sortDir || tie;
+}
+
+function setSort(key, toggle = false) {
+  if (toggle && state.sort === key) {
+    state.sortDir *= -1;
+  } else {
+    state.sort = key;
+    state.sortDir = SORT_DEFAULT_DIR[key] ?? 1;
+  }
+  $("sortSelect").value = state.sort;
+  renderRows();
+}
+
+function renderSortHeaders() {
+  for (const th of document.querySelectorAll("th[data-sort-col]")) {
+    const active = th.dataset.sortCol === state.sort;
+    if (active) th.setAttribute("aria-sort", state.sortDir === 1 ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+    const arrow = th.querySelector(".sort-arrow");
+    if (arrow) arrow.textContent = active ? (state.sortDir === 1 ? "\u25b2" : "\u25bc") : "";
+    th.classList.toggle("sort-active", active);
+  }
+}
+
 function visibleCandidates() {
   if (!state.board) return [];
   const needle = state.search.trim().toLowerCase();
@@ -377,19 +428,7 @@ function visibleCandidates() {
       .toLowerCase();
     return haystack.includes(needle);
   });
-  const byName = (a, b) => a.name.localeCompare(b.name);
-  if (state.sort === "name") rows.sort(byName);
-  else if (state.sort === "date") {
-    rows.sort((a, b) => (b.application_date || "").localeCompare(a.application_date || "") || byName(a, b));
-  } else if (state.sort === "next") {
-    rows.sort(
-      (a, b) =>
-        (a.next_action_date || "9999").localeCompare(b.next_action_date || "9999") ||
-        b.score - a.score,
-    );
-  } else {
-    rows.sort((a, b) => b.score - a.score || byName(a, b));
-  }
+  rows.sort(compareCandidates);
   return rows;
 }
 
@@ -562,6 +601,7 @@ function statusSelect(candidate) {
 }
 
 function renderRows() {
+  renderSortHeaders();
   const tbody = $("candidateRows");
   tbody.replaceChildren();
   const rows = visibleCandidates();
@@ -787,9 +827,11 @@ $("statusFilter").addEventListener("change", (event) => {
   renderRows();
 });
 $("sortSelect").addEventListener("change", (event) => {
-  state.sort = event.target.value;
-  renderRows();
+  setSort(event.target.value);
 });
+for (const btn of document.querySelectorAll(".sort-btn")) {
+  btn.addEventListener("click", () => setSort(btn.dataset.sort, true));
+}
 $("selectAll").addEventListener("change", (event) => {
   for (const candidate of visibleCandidates()) {
     if (event.target.checked) state.selected.add(candidate.id);

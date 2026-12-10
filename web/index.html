@@ -100,9 +100,11 @@
       <label class="control">
         <span>Sort</span>
         <select id="sortSelect">
-          <option value="score">Score (high first)</option>
-          <option value="name">Name (A&ndash;Z)</option>
-          <option value="date">Application date (new first)</option>
+          <option value="score">Score</option>
+          <option value="name">Candidate name</option>
+          <option value="queue">Queue</option>
+          <option value="status">Status</option>
+          <option value="date">Application date</option>
           <option value="next">Next action date</option>
         </select>
       </label>
@@ -125,12 +127,12 @@
         <thead>
           <tr>
             <th scope="col"><span class="sr-only">Select</span></th>
-            <th scope="col">Score</th>
-            <th scope="col">Candidate</th>
+            <th scope="col" data-sort-col="score" aria-sort="descending"><button type="button" class="sort-btn" data-sort="score">Score <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            <th scope="col" data-sort-col="name"><button type="button" class="sort-btn" data-sort="name">Candidate <span class="sort-arrow" aria-hidden="true"></span></button></th>
             <th scope="col">Contact</th>
-            <th scope="col">Queue</th>
-            <th scope="col">Status</th>
-            <th scope="col">Next action</th>
+            <th scope="col" data-sort-col="queue"><button type="button" class="sort-btn" data-sort="queue">Queue <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            <th scope="col" data-sort-col="status"><button type="button" class="sort-btn" data-sort="status">Status <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            <th scope="col" data-sort-col="next"><button type="button" class="sort-btn" data-sort="next">Next action <span class="sort-arrow" aria-hidden="true"></span></button></th>
           </tr>
         </thead>
         <tbody id="candidateRows"></tbody>

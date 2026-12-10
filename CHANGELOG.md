@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1 — 2026-12-10
+
+Web board polish: sortable column headers and themed scrollbars.
+
+- Score, Candidate, Queue, Status, and Next action headers are
+  clickable (click again to reverse; arrow + `aria-sort` on the
+  active column). Queue sorts in priority order, Status in workflow
+  order, missing dates always last, ties by score then name. The
+  Sort dropdown gains Queue/Status and stays in sync both ways
+  (application date remains dropdown-only — it has no column).
+  Contact is deliberately not sortable.
+- Thin themed scrollbars across the page, table, dialog, and resume
+  text, following Light/Dark/Auto (standard `scrollbar-color` plus
+  `::-webkit-scrollbar` for Chrome/Edge/Safari).
+
 ## 0.3.0 — 2026-12-10
 
 Web board: multi-export import, merge, and rebuild-after-loss.
